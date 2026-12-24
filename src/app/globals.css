@@ -1,0 +1,123 @@
+:root {
+  color-scheme: light;
+  --ink: #15231f;
+  --muted: #60716b;
+  --line: #dce6e1;
+  --paper: #f4f7f4;
+  --card: #ffffff;
+  --green: #137a58;
+  --amber: #b86c16;
+}
+
+* { box-sizing: border-box; }
+
+html, body { min-height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.page-shell {
+  width: min(760px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 88px 0 48px;
+}
+
+.eyebrow {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+h1 {
+  margin: 18px 0 12px;
+  font-size: clamp(34px, 7vw, 52px);
+  letter-spacing: -.045em;
+  line-height: 1.04;
+}
+
+.intro {
+  max-width: 580px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.status-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 38px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.status-dot {
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.status-dot.is-ready { background: var(--green); }
+.status-card h2, .endpoint-list h2 { margin: 0 0 7px; font-size: 16px; }
+.status-card p { margin: 0; color: var(--muted); line-height: 1.55; }
+
+.readiness-list {
+  margin-top: 12px;
+  padding: 4px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.readiness-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.readiness-list > div:last-child { border-bottom: 0; }
+.readiness-list span { color: var(--muted); }
+.ready-label { color: var(--green); }
+.pending-label { color: var(--amber); }
+
+.endpoint-list {
+  margin-top: 32px;
+  padding: 0 2px;
+}
+
+.endpoint-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+code {
+  color: var(--ink);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+}
+
+.footnote { margin-top: 28px; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 560px) {
+  .page-shell { padding-top: 54px; }
+  .endpoint-list > div { flex-direction: column; gap: 5px; }
+}
