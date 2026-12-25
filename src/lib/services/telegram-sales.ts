@@ -1,5 +1,6 @@
 ﻿import { getAdminContactUrl } from "@/lib/env";
 import { getActiveProductDetails, getActiveVariant, listActiveCategories, listActiveProducts } from "@/lib/services/catalog";
+import { isMidtransSandbox } from "@/lib/payments/midtrans";
 import { ensureMessageConnection, saveBusinessConnection, upsertCustomer } from "@/lib/services/customers";
 import {
   createOrderWithQris,
@@ -94,14 +95,13 @@ async function showProduct(chatId: number, connectionId: string | undefined, pro
 
   const description = details.product.description.trim();
   const intro = description ? `\n\n${description.slice(0, 1200)}` : "";
-  const availableVariants = details.variants.filter((variant) => variant.availableStock > 0);
-  if (availableVariants.length === 0) {
+  if (details.variants.length === 0) {
     await sendTelegramMessage(chatId, connectionId, `${details.product.name}${intro}\n\nStok saat ini kosong.`, mainMenu());
     return;
   }
 
-  const rows = availableVariants.map((variant) => [{
-    text: `${variant.name} — ${formatRupiah(variant.price)}`,
+  const rows = details.variants.map((variant) => [{
+    text: `${variant.name} — ${formatRupiah(variant.price)}${variant.availableStock < 1 ? " (Stok kosong)" : ""}`,
     callback_data: `variant:${variant.id}`,
   }]);
   rows.push([homeRow()]);
@@ -110,18 +110,27 @@ async function showProduct(chatId: number, connectionId: string | undefined, pro
 
 async function showVariant(chatId: number, connectionId: string | undefined, variantId: string): Promise<void> {
   const variant = await getActiveVariant(variantId);
-  if (!variant || variant.availableStock < 1) {
+  if (!variant) {
     await sendTelegramMessage(chatId, connectionId, "Paket ini sedang tidak tersedia. Silakan pilih paket lain.", mainMenu());
+    return;
+  }
+
+  const sandboxTest = variant.availableStock < 1 && isMidtransSandbox();
+  if (variant.availableStock < 1 && !sandboxTest) {
+    await sendTelegramMessage(chatId, connectionId, "Stok paket ini sedang kosong. Silakan pilih paket lain.", mainMenu());
     return;
   }
 
   await sendTelegramMessage(
     chatId,
     connectionId,
-    `${variant.productName}\nPaket: ${variant.name}\nHarga: ${formatRupiah(variant.price)}\nStok tersedia: ${variant.availableStock}${connectionId ? "\n\nLanjutkan untuk membuat pesanan?" : "\n\nMode uji katalog aktif. Pemesanan dibuka setelah chat akun toko terhubung melalui Business."}`,
-    { inline_keyboard: connectionId
-      ? [[{ text: "Pesan dan Bayar QRIS", callback_data: `buy:${variant.id}` }], [homeRow()]]
-      : [[homeRow()]] },
+    `${variant.productName}\nPaket: ${variant.name}\nHarga: ${formatRupiah(variant.price)}\nStok tersedia: ${variant.availableStock}${sandboxTest
+      ? "\n\nMode prototype Sandbox: Anda bisa menguji QRIS tanpa stok. Pembayaran simulasi tidak mengirim produk."
+      : "\n\nLanjutkan untuk membuat pesanan?"}`,
+    { inline_keyboard: [[{
+      text: sandboxTest ? "Simulasikan QRIS Sandbox" : "Pesan dan Bayar QRIS",
+      callback_data: `${sandboxTest ? "testbuy" : "buy"}:${variant.id}`,
+    }], [homeRow()]] },
   );
 }
 
@@ -141,12 +150,13 @@ async function showOrders(chatId: number, connectionId: string | undefined, cust
 }
 
 async function showPaymentGuide(chatId: number, connectionId: string | undefined): Promise<void> {
+  const sandboxNote = isMidtransSandbox()
+    ? "\n\nPembayaran Sandbox hanya untuk simulasi. Pesanan prototype tanpa stok tidak mengirim produk; selesaikan lewat simulator Midtrans."
+    : "";
   await sendTelegramMessage(
     chatId,
     connectionId,
-    connectionId
-      ? "Cara pembayaran:\n1. Pilih produk dan paket.\n2. Tekan Pesan dan Bayar QRIS.\n3. Scan QRIS yang dikirim dan bayar sesuai nominal.\n4. Produk dikirim otomatis setelah Midtrans mengonfirmasi pembayaran.\n\nBatas waktu pembayaran tercantum pada pesan QRIS. Screenshot pembayaran tidak digunakan sebagai verifikasi."
-      : "Mode uji melalui chat bot hanya untuk mencoba balasan dan katalog. Checkout QRIS akan aktif setelah Telegram Business terhubung dan Midtrans dikonfigurasi.",
+    `Cara pembayaran:\n1. Pilih produk dan paket.\n2. Tekan tombol QRIS yang tersedia.\n3. Selesaikan pembayaran melalui Midtrans.\n4. Pesanan berstok asli dikirim setelah pembayaran tervalidasi.\n\nBatas waktu pembayaran tercantum pada pesan QRIS. Screenshot pembayaran tidak digunakan sebagai verifikasi.${sandboxNote}`,
     mainMenu(),
   );
 }
@@ -163,14 +173,19 @@ async function showAdmin(chatId: number, connectionId: string | undefined): Prom
 
 async function buyVariant(
   chatId: number,
-  connectionId: string,
+  connectionId: string | undefined,
   customerId: string,
   variantId: string,
   telegramUpdateId: number,
+  sandboxTest = false,
 ): Promise<void> {
   const variant = await getActiveVariant(variantId);
-  if (!variant || variant.availableStock < 1) {
+  if (!variant || (variant.availableStock < 1 && !sandboxTest)) {
     await sendTelegramMessage(chatId, connectionId, "Maaf, stok paket ini baru saja habis. Silakan pilih paket lain.", mainMenu());
+    return;
+  }
+  if (sandboxTest && !isMidtransSandbox()) {
+    await sendTelegramMessage(chatId, connectionId, "Tes tanpa stok hanya tersedia di environment Midtrans Sandbox.", mainMenu());
     return;
   }
 
@@ -181,8 +196,9 @@ async function buyVariant(
       chatId,
       businessConnectionId: connectionId,
       telegramUpdateId,
+      sandboxTest,
     });
-    const caption = `Pesanan ${result.order.order_number}\n${result.order.product_name_snapshot} — ${result.order.variant_name_snapshot}\nNominal: ${formatRupiah(Number(result.order.total_amount))}\nBatas pembayaran: ${result.expiryMinutes} menit.\n\nScan QRIS ini untuk membayar. Produk dikirim setelah pembayaran tervalidasi.`;
+    const caption = `Pesanan ${result.order.order_number}\n${result.order.product_name_snapshot} — ${result.order.variant_name_snapshot}\nNominal: ${formatRupiah(Number(result.order.total_amount))}\nBatas pembayaran: ${result.expiryMinutes} menit.\n\n${sandboxTest ? "Selesaikan melalui simulator Midtrans Sandbox. Ini order prototype tanpa stok; tidak ada produk yang dikirim." : "Selesaikan pembayaran QRIS. Produk dikirim setelah pembayaran tervalidasi."}`;
 
     try {
       await sendTelegramPhoto(chatId, connectionId, result.qrImage, caption);
@@ -228,13 +244,8 @@ async function handleCallback(callback: TelegramCallbackQuery, telegramUpdateId:
   if (action === "cat") return showProducts(message.chat.id, connectionId, value);
   if (action === "product") return showProduct(message.chat.id, connectionId, value);
   if (action === "variant") return showVariant(message.chat.id, connectionId, value);
-  if (action === "buy") {
-    if (!connectionId) {
-      await sendTelegramMessage(message.chat.id, undefined, "Pemesanan QRIS tersedia melalui chat akun toko setelah bot terhubung ke Telegram Business.", mainMenu());
-      return;
-    }
-    return buyVariant(message.chat.id, connectionId, customerId, value, telegramUpdateId);
-  }
+  if (action === "buy") return buyVariant(message.chat.id, connectionId, customerId, value, telegramUpdateId);
+  if (action === "testbuy") return buyVariant(message.chat.id, connectionId, customerId, value, telegramUpdateId, true);
   await sendMenu(message.chat.id, connectionId);
 }
 

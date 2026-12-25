@@ -32,11 +32,15 @@ export interface QrisPayment {
   expiresAt: string;
 }
 
-function midtransBaseUrl(): string {
+export function isMidtransSandbox(): boolean {
   const environment = (process.env.MIDTRANS_ENVIRONMENT ?? "sandbox").trim().toLowerCase();
-  if (environment === "sandbox") return "https://api.sandbox.midtrans.com";
-  if (environment === "production") return "https://api.midtrans.com";
+  if (environment === "sandbox") return true;
+  if (environment === "production") return false;
   throw new Error("MIDTRANS_ENVIRONMENT must be sandbox or production");
+}
+
+function midtransBaseUrl(): string {
+  return isMidtransSandbox() ? "https://api.sandbox.midtrans.com" : "https://api.midtrans.com";
 }
 
 function parseIdrAmount(value: string): bigint | undefined {

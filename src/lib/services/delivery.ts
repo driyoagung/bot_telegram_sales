@@ -8,13 +8,14 @@ interface OrderDeliveryContext {
   order_number: string;
   total_amount: number;
   telegram_chat_id: number;
-  business_connection_id: string;
+  business_connection_id: string | null;
+  sandbox_test: boolean;
 }
 
 async function getOrderContext(orderId: string): Promise<OrderDeliveryContext> {
   const { data, error } = await getSupabaseAdmin()
     .from("orders")
-    .select("id, order_number, total_amount, telegram_chat_id, business_connection_id")
+    .select("id, order_number, total_amount, telegram_chat_id, business_connection_id, sandbox_test")
     .eq("id", orderId)
     .single();
   if (error || !data) throw new Error("Could not load delivery context");
@@ -33,7 +34,7 @@ async function sendAdminFollowUp(context: OrderDeliveryContext, reason: string):
   const contactUrl = getAdminContactUrl();
   const message = `${reason}\nPesanan: ${context.order_number}\nNominal: ${formatRupiah(Number(context.total_amount))}\nAdmin akan membantu menindaklanjuti.`;
   try {
-    await sendTelegramMessage(context.telegram_chat_id, context.business_connection_id, message, contactUrl
+    await sendTelegramMessage(context.telegram_chat_id, context.business_connection_id ?? undefined, message, contactUrl
       ? { inline_keyboard: [[{ text: "Hubungi Admin", url: contactUrl }]] }
       : undefined);
   } catch {
@@ -44,6 +45,19 @@ async function sendAdminFollowUp(context: OrderDeliveryContext, reason: string):
 export async function deliverPaidOrder(orderId: string): Promise<void> {
   const supabase = getSupabaseAdmin();
   const context = await getOrderContext(orderId);
+  if (context.sandbox_test) {
+    try {
+      await sendTelegramMessage(
+        context.telegram_chat_id,
+        context.business_connection_id ?? undefined,
+        `Pembayaran Sandbox berhasil untuk ${context.order_number}.\n\nIni transaksi prototype tanpa stok, jadi tidak ada produk yang dikirim.`,
+      );
+    } catch {
+      // The payment record remains durable and can be checked in Supabase.
+    }
+    return;
+  }
+
   const { data, error } = await supabase.rpc("reserve_paid_order_stock", { p_order_id: orderId });
   if (error) throw new Error("Could not reserve paid order stock");
 
@@ -68,7 +82,7 @@ export async function deliverPaidOrder(orderId: string): Promise<void> {
   try {
     const sent = await sendTelegramMessage(
       context.telegram_chat_id,
-      context.business_connection_id,
+      context.business_connection_id ?? undefined,
       `Pembayaran berhasil untuk ${context.order_number}.\n\nDetail produk:\n${result.delivery_payload}\n\nSimpan informasi ini dengan aman.`,
     );
     sentMessageId = sent.message_id;

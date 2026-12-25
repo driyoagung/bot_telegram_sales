@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { getOrderExpiryMinutes } from "@/lib/env";
-import { createQrisPayment, downloadQrisImage } from "@/lib/payments/midtrans";
+import { createQrisPayment, downloadQrisImage, isMidtransSandbox } from "@/lib/payments/midtrans";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 interface OrderRow {
@@ -33,8 +33,9 @@ export async function createOrderWithQris(input: {
   customerId: string;
   variantId: string;
   chatId: number;
-  businessConnectionId: string;
+  businessConnectionId?: string;
   telegramUpdateId: number;
+  sandboxTest?: boolean;
 }): Promise<{ order: OrderRow; qrImageUrl: string; qrImage: Buffer; expiryMinutes: number }> {
   let expiryMinutes: number;
   try {
@@ -42,18 +43,22 @@ export async function createOrderWithQris(input: {
   } catch {
     throw new QrisCreationError("QRIS configuration is invalid");
   }
+  if (input.sandboxTest && !isMidtransSandbox()) {
+    throw new QrisCreationError("Stock-free test orders are only allowed in Midtrans Sandbox");
+  }
   const expiresAt = new Date(Date.now() + expiryMinutes * 60_000).toISOString();
   const supabase = getSupabaseAdmin();
   const orderNumber = makeOrderNumber();
 
-  const { data: created, error: createError } = await supabase.rpc("create_pending_order", {
+  const { data: created, error: createError } = await supabase.rpc("create_pending_order_v2", {
     p_customer_id: input.customerId,
     p_variant_id: input.variantId,
     p_order_number: orderNumber,
     p_expires_at: expiresAt,
     p_telegram_chat_id: input.chatId,
-    p_business_connection_id: input.businessConnectionId,
+    p_business_connection_id: input.businessConnectionId ?? null,
     p_source_update_id: input.telegramUpdateId,
+    p_sandbox_test: input.sandboxTest ?? false,
   });
   if (createError) {
     if (createError.message.includes("stock_unavailable") || createError.message.includes("variant_unavailable")) {

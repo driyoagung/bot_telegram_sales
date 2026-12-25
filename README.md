@@ -6,7 +6,7 @@ Backend MVP untuk penjualan melalui Telegram Business, dengan katalog Supabase, 
 
 Urutan ini juga menjadi checklist penyelesaian project:
 
-1. **Pastikan prasyarat akun dan data.** Aktifkan Telegram Business, siapkan bot dengan Business Mode dan hak `can_reply`, aktifkan QRIS di Midtrans, dan pastikan produk/stok yang akan dijual memang boleh didistribusikan.
+1. **Pastikan prasyarat akun dan data.** Business Mode opsional jika ingin balasan atas nama akun toko. Untuk transaksi Sandbox tanpa Business, cukup gunakan chat langsung ke bot dan aktifkan QRIS di Midtrans.
 2. **Siapkan aplikasi.** Gunakan Node.js 20.9 atau lebih baru, pasang dependency, lalu isi `.env.local`.
 3. **Siapkan database.** Buat project Supabase, jalankan migration di `supabase/migrations`, lalu masukkan kategori, produk, variasi, dan stok yang sudah disetujui.
 4. **Hubungkan Telegram Business.** Deploy endpoint HTTPS, set webhook, hubungkan bot pada akun Business klien, lalu pastikan update koneksi dan pesan masuk.
@@ -84,15 +84,16 @@ Buka `http://localhost:3000`. `/api/health` menunjukkan apakah environment inti 
 
 1. Buat project PostgreSQL di Supabase.
 2. Buka SQL Editor dan jalankan `supabase/migrations/202612240001_initial_schema.sql`.
-3. Tinjau lalu jalankan `supabase/catalog_seed.sql` untuk memasukkan nama produk dan harga awal. Semua entri baru tersimpan nonaktif.
-4. Setelah hak distribusi produk dikonfirmasi, aktifkan kategori, produk, dan variasi yang disetujui. Isi stok dengan satu `delivery_payload` valid per item. Tabel stok berisi informasi rahasia produk; jangan membuat endpoint publik untuk membacanya.
+3. Jalankan `supabase/migrations/202612250001_prototype_sandbox_checkout.sql` untuk mengaktifkan checkout chat bot biasa dan order prototype Sandbox tanpa stok.
+4. Tinjau lalu jalankan `supabase/catalog_seed.sql` untuk memasukkan nama produk dan harga awal. Semua entri baru tersimpan nonaktif.
+5. Aktifkan kategori, produk, dan variasi yang ingin ditampilkan. Untuk checkout sungguhan, isi stok dengan satu `delivery_payload` valid per item. Tabel stok berisi informasi rahasia produk; jangan membuat endpoint publik untuk membacanya.
 
 Migration mengaktifkan RLS pada seluruh tabel dan tidak memberi akses tabel kepada `anon`/`authenticated`. Backend memakai `SUPABASE_SECRET_KEY` (atau key `service_role` lama) di server saja.
 
 ## Setup Telegram
 
-1. Buat bot lewat BotFather dan aktifkan Business Mode/Secretary Mode.
-2. Untuk mode toko, hubungkan bot dari Telegram Business klien dan beri hak yang diperlukan, terutama `can_reply` untuk chat yang akan ditangani. Mode ini membalas atas nama akun Telegram toko.
+1. Buat bot lewat BotFather. Koneksi Business opsional.
+2. Jika ingin balasan atas nama akun Telegram toko, aktifkan Business Mode/Secretary Mode dan hubungkan bot dari Telegram Business klien dengan hak `can_reply`.
 3. Deploy aplikasi ke URL HTTPS publik.
 4. Isi `APP_BASE_URL`, token, dan webhook secret. Jalankan:
 
@@ -101,16 +102,16 @@ Migration mengaktifkan RLS pada seluruh tabel dan tidak memberi akses tabel kepa
    ```
 
    Script mengirim update `message`, `business_connection`, `business_message`, dan `callback_query`.
-5. Untuk tes tanpa menghubungkan Business, kirim `/start` langsung ke `@username_bot`. Bot membalas sebagai bot dan menu/katalog dapat diuji; checkout QRIS hanya tersedia lewat chat akun toko yang terhubung ke Business.
+5. Kirim `/start` ke `@username_bot`. Bot membalas sebagai bot dan checkout dapat berlangsung di chat ini tanpa Telegram Business.
 6. Untuk tes mode toko, kirim pesan dari akun Telegram lain ke akun toko yang sudah menghubungkan bot. Pastikan balasan tampil atas nama akun toko.
 
 ## Setup Midtrans
 
 1. Aktifkan Core API dan QRIS pada akun merchant.
-2. Untuk awal, isi kredensial sandbox dan `MIDTRANS_ENVIRONMENT=sandbox`.
+2. Untuk awal, isi kredensial sandbox dan `MIDTRANS_ENVIRONMENT=sandbox`. Saat stok variasi kosong, tombol prototype Sandbox membuat QRIS simulasi tanpa mengirim produk.
 3. Atur HTTP notification URL ke `https://<domain>/api/payment/webhook`.
 4. Pastikan notification menggunakan Signature Secret Key yang benar. Aplikasi memvalidasi `signature_key` dengan rumus Midtrans `SHA512(order_id + status_code + gross_amount + Signature Secret Key)`.
-5. Jalankan transaksi sandbox dan pastikan hanya status pembayaran sukses dengan nominal yang cocok bisa memulai delivery.
+5. Jalankan transaksi Sandbox melalui simulator Midtrans. Order prototype tanpa stok hanya mencatat status pembayaran dan tidak mengirim produk.
 
 Saat beralih ke live, ganti seluruh kredensial dengan kredensial production dan ubah `MIDTRANS_ENVIRONMENT=production`.
 
@@ -125,7 +126,7 @@ Saat beralih ke live, ganti seluruh kredensial dengan kredensial production dan 
 
 ## Pemeriksaan sebelum live
 
-- Telegram Business klien berhasil menerima webhook dan bot dapat membalas lewat connection yang benar.
+- Chat langsung ke bot dan, bila dipakai, Telegram Business berhasil menerima webhook.
 - Variasi nonaktif dan stok kosong tidak dapat dipesan.
 - Nominal QRIS sama dengan snapshot order.
 - Signature invalid, order tidak ditemukan, dan nominal berbeda tidak memicu delivery.
@@ -138,7 +139,7 @@ Saat beralih ke live, ganti seluruh kredensial dengan kredensial production dan 
 
 | Method | Path | Fungsi |
 |---|---|---|
-| `POST` | `/api/telegram/webhook` | Update Telegram Business dan callback menu. |
+| `POST` | `/api/telegram/webhook` | Update chat langsung, Telegram Business, dan callback menu. |
 | `POST` | `/api/payment/webhook` | Notifikasi pembayaran Midtrans. |
 | `GET` | `/api/health` | Status aplikasi dan kelengkapan environment inti. |
 
