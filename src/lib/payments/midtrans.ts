@@ -65,7 +65,7 @@ export async function downloadQrisImage(qrImageUrl: string): Promise<Buffer> {
     "https://api.sandbox.midtrans.com",
   ]);
   if (!allowedQrOrigins.has(imageUrl.origin)) {
-    throw new Error("Midtrans returned an unsupported QR code host");
+    throw new Error(`Midtrans returned an unsupported QR code origin: ${imageUrl.origin}`);
   }
 
   const authorization = Buffer.from(`${serverKey}:`, "utf8").toString("base64");

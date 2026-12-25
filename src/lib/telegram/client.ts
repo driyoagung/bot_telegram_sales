@@ -4,6 +4,7 @@ import type { InlineKeyboardMarkup, TelegramMessage } from "@/lib/telegram/types
 interface TelegramResponse<T> {
   ok: boolean;
   result?: T;
+  description?: string;
 }
 
 function botApiUrl(method: string): string {
@@ -20,7 +21,8 @@ async function callTelegram<T>(method: string, payload: Record<string, unknown>)
 
   const body = (await response.json().catch(() => null)) as TelegramResponse<T> | null;
   if (!response.ok || !body?.ok || body.result === undefined) {
-    throw new Error(`Telegram API ${method} failed with HTTP ${response.status}`);
+    const description = body?.description?.slice(0, 200);
+    throw new Error(`Telegram API ${method} failed with HTTP ${response.status}${description ? `: ${description}` : ""}`);
   }
   return body.result;
 }

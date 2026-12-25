@@ -45,11 +45,19 @@ export async function POST(request: Request): Promise<Response> {
       await processTelegramUpdate(update);
       await finishWebhookEvent("telegram", eventId, true);
       return Response.json({ ok: true });
-    } catch {
+    } catch (error) {
+      console.error(
+        "telegram_update_processing_failed",
+        error instanceof Error ? error.message : "Unknown Telegram update error",
+      );
       await finishWebhookEvent("telegram", eventId, false, "telegram_update_processing_failed");
       return Response.json({ error: "Could not process update" }, { status: 503 });
     }
-  } catch {
+  } catch (error) {
+    console.error(
+      "telegram_webhook_storage_failed",
+      error instanceof Error ? error.message : "Unknown webhook storage error",
+    );
     return Response.json({ error: "Webhook temporarily unavailable" }, { status: 503 });
   }
 }
