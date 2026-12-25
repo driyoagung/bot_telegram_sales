@@ -131,7 +131,11 @@ export async function createOrderWithQris(input: {
     if (updateError) throw new Error("Could not save QRIS payment details");
 
     return { order, qrImageUrl: qris.qrImageUrl, qrImage: qris.qrImage, expiryMinutes };
-  } catch {
+  } catch (error) {
+    console.error(
+      "midtrans_qris_creation_failed",
+      error instanceof Error ? error.message : "Unknown Midtrans QRIS error",
+    );
     await supabase.from("payments").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", payment.id);
     await supabase.from("orders").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", order.id);
     throw new QrisCreationError("Could not create QRIS payment");
