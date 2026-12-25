@@ -21,16 +21,16 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 function mainMenu(): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
-      [{ text: "ðŸ›ï¸ Lihat Produk", callback_data: "menu:catalog" }],
-      [{ text: "ðŸ“¦ Pesanan Saya", callback_data: "menu:orders" }],
-      [{ text: "ðŸ§¾ Cara Pembayaran", callback_data: "menu:payment" }],
-      [{ text: "ðŸ‘¨â€ðŸ’» Hubungi Admin", callback_data: "menu:admin" }],
+      [{ text: "🛍️ Lihat Produk", callback_data: "menu:catalog" }],
+      [{ text: "📦 Pesanan Saya", callback_data: "menu:orders" }],
+      [{ text: "🧾 Cara Pembayaran", callback_data: "menu:payment" }],
+      [{ text: "👨‍💻 Hubungi Admin", callback_data: "menu:admin" }],
     ],
   };
 }
 
 function homeRow(): { text: string; callback_data: string } {
-  return { text: "ðŸ  Menu Utama", callback_data: "menu:home" };
+  return { text: "🏠 Menu Utama", callback_data: "menu:home" };
 }
 
 function adminKeyboard(): InlineKeyboardMarkup | undefined {
@@ -101,7 +101,7 @@ async function showProduct(chatId: number, connectionId: string | undefined, pro
   }
 
   const rows = availableVariants.map((variant) => [{
-    text: `${variant.name} â€” ${formatRupiah(variant.price)}`,
+    text: `${variant.name} — ${formatRupiah(variant.price)}`,
     callback_data: `variant:${variant.id}`,
   }]);
   rows.push([homeRow()]);
@@ -135,7 +135,7 @@ async function showOrders(chatId: number, connectionId: string | undefined, cust
   const lines = orders.map((order) => {
     const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })
       .format(new Date(order.created_at));
-    return `â€¢ ${order.order_number}\n  ${order.product_name_snapshot} â€” ${order.variant_name_snapshot}\n  ${formatRupiah(Number(order.total_amount))} Â· ${statusLabel(order.status)}\n  ${date}`;
+    return `• ${order.order_number}\n  ${order.product_name_snapshot} — ${order.variant_name_snapshot}\n  ${formatRupiah(Number(order.total_amount))} · ${statusLabel(order.status)}\n  ${date}`;
   });
   await sendTelegramMessage(chatId, connectionId, `Pesanan terbaru Anda:\n\n${lines.join("\n\n")}`, mainMenu());
 }
@@ -182,7 +182,7 @@ async function buyVariant(
       businessConnectionId: connectionId,
       telegramUpdateId,
     });
-    const caption = `Pesanan ${result.order.order_number}\n${result.order.product_name_snapshot} â€” ${result.order.variant_name_snapshot}\nNominal: ${formatRupiah(Number(result.order.total_amount))}\nBatas pembayaran: ${result.expiryMinutes} menit.\n\nScan QRIS ini untuk membayar. Produk dikirim setelah pembayaran tervalidasi.`;
+    const caption = `Pesanan ${result.order.order_number}\n${result.order.product_name_snapshot} — ${result.order.variant_name_snapshot}\nNominal: ${formatRupiah(Number(result.order.total_amount))}\nBatas pembayaran: ${result.expiryMinutes} menit.\n\nScan QRIS ini untuk membayar. Produk dikirim setelah pembayaran tervalidasi.`;
 
     try {
       await sendTelegramPhoto(chatId, connectionId, result.qrImage, caption);
