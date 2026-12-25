@@ -92,7 +92,7 @@ Migration mengaktifkan RLS pada seluruh tabel dan tidak memberi akses tabel kepa
 ## Setup Telegram
 
 1. Buat bot lewat BotFather dan aktifkan Business Mode/Secretary Mode.
-2. Hubungkan bot dari Telegram Business klien dan beri hak yang diperlukan, terutama `can_reply` untuk chat yang akan ditangani.
+2. Untuk mode toko, hubungkan bot dari Telegram Business klien dan beri hak yang diperlukan, terutama `can_reply` untuk chat yang akan ditangani. Mode ini membalas atas nama akun Telegram toko.
 3. Deploy aplikasi ke URL HTTPS publik.
 4. Isi `APP_BASE_URL`, token, dan webhook secret. Jalankan:
 
@@ -100,8 +100,9 @@ Migration mengaktifkan RLS pada seluruh tabel dan tidak memberi akses tabel kepa
    npm run telegram:set-webhook
    ```
 
-   Script hanya mengirim tiga jenis update yang dipakai: `business_connection`, `business_message`, dan `callback_query`.
-5. Kirim pesan uji ke akun Business. Pastikan menu tampil atas nama akun Business yang tersambung.
+   Script mengirim update `message`, `business_connection`, `business_message`, dan `callback_query`.
+5. Untuk tes tanpa menghubungkan Business, kirim `/start` langsung ke `@username_bot`. Bot membalas sebagai bot dan menu/katalog dapat diuji; checkout QRIS hanya tersedia lewat chat akun toko yang terhubung ke Business.
+6. Untuk tes mode toko, kirim pesan dari akun Telegram lain ke akun toko yang sudah menghubungkan bot. Pastikan balasan tampil atas nama akun toko.
 
 ## Setup Midtrans
 

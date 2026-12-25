@@ -1,7 +1,7 @@
-import { getAdminContactUrl } from "@/lib/env";
+﻿import { getAdminContactUrl } from "@/lib/env";
 import { formatRupiah } from "@/lib/services/orders";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { sendBusinessMessage } from "@/lib/telegram/client";
+import { sendTelegramMessage } from "@/lib/telegram/client";
 
 interface OrderDeliveryContext {
   id: string;
@@ -33,7 +33,7 @@ async function sendAdminFollowUp(context: OrderDeliveryContext, reason: string):
   const contactUrl = getAdminContactUrl();
   const message = `${reason}\nPesanan: ${context.order_number}\nNominal: ${formatRupiah(Number(context.total_amount))}\nAdmin akan membantu menindaklanjuti.`;
   try {
-    await sendBusinessMessage(context.telegram_chat_id, context.business_connection_id, message, contactUrl
+    await sendTelegramMessage(context.telegram_chat_id, context.business_connection_id, message, contactUrl
       ? { inline_keyboard: [[{ text: "Hubungi Admin", url: contactUrl }]] }
       : undefined);
   } catch {
@@ -66,7 +66,7 @@ export async function deliverPaidOrder(orderId: string): Promise<void> {
 
   let sentMessageId: number;
   try {
-    const sent = await sendBusinessMessage(
+    const sent = await sendTelegramMessage(
       context.telegram_chat_id,
       context.business_connection_id,
       `Pembayaran berhasil untuk ${context.order_number}.\n\nDetail produk:\n${result.delivery_payload}\n\nSimpan informasi ini dengan aman.`,

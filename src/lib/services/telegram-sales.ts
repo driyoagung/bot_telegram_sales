@@ -1,4 +1,4 @@
-import { getAdminContactUrl } from "@/lib/env";
+﻿import { getAdminContactUrl } from "@/lib/env";
 import { getActiveProductDetails, getActiveVariant, listActiveCategories, listActiveProducts } from "@/lib/services/catalog";
 import { ensureMessageConnection, saveBusinessConnection, upsertCustomer } from "@/lib/services/customers";
 import {
@@ -8,7 +8,7 @@ import {
   OrderUnavailableError,
   QrisCreationError,
 } from "@/lib/services/orders";
-import { answerCallbackQuery, sendBusinessMessage, sendBusinessPhoto } from "@/lib/telegram/client";
+import { answerCallbackQuery, sendTelegramMessage, sendTelegramPhoto } from "@/lib/telegram/client";
 import type {
   InlineKeyboardMarkup,
   TelegramCallbackQuery,
@@ -21,16 +21,16 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 function mainMenu(): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
-      [{ text: "🛍️ Lihat Produk", callback_data: "menu:catalog" }],
-      [{ text: "📦 Pesanan Saya", callback_data: "menu:orders" }],
-      [{ text: "🧾 Cara Pembayaran", callback_data: "menu:payment" }],
-      [{ text: "👨‍💻 Hubungi Admin", callback_data: "menu:admin" }],
+      [{ text: "ðŸ›ï¸ Lihat Produk", callback_data: "menu:catalog" }],
+      [{ text: "ðŸ“¦ Pesanan Saya", callback_data: "menu:orders" }],
+      [{ text: "ðŸ§¾ Cara Pembayaran", callback_data: "menu:payment" }],
+      [{ text: "ðŸ‘¨â€ðŸ’» Hubungi Admin", callback_data: "menu:admin" }],
     ],
   };
 }
 
 function homeRow(): { text: string; callback_data: string } {
-  return { text: "🏠 Menu Utama", callback_data: "menu:home" };
+  return { text: "ðŸ  Menu Utama", callback_data: "menu:home" };
 }
 
 function adminKeyboard(): InlineKeyboardMarkup | undefined {
@@ -51,14 +51,14 @@ function statusLabel(status: string): string {
   return labels[status] ?? status;
 }
 
-async function sendMenu(chatId: number, connectionId: string, greeting = "Silakan pilih menu:"): Promise<void> {
-  await sendBusinessMessage(chatId, connectionId, greeting, mainMenu());
+async function sendMenu(chatId: number, connectionId: string | undefined, greeting = "Silakan pilih menu:"): Promise<void> {
+  await sendTelegramMessage(chatId, connectionId, greeting, mainMenu());
 }
 
-async function showCategories(chatId: number, connectionId: string): Promise<void> {
+async function showCategories(chatId: number, connectionId: string | undefined): Promise<void> {
   const categories = await listActiveCategories();
   if (categories.length === 0) {
-    await sendBusinessMessage(chatId, connectionId, "Katalog sedang disiapkan. Silakan hubungi admin untuk bantuan.", adminKeyboard() ?? mainMenu());
+    await sendTelegramMessage(chatId, connectionId, "Katalog sedang disiapkan. Silakan hubungi admin untuk bantuan.", adminKeyboard() ?? mainMenu());
     return;
   }
 
@@ -67,13 +67,13 @@ async function showCategories(chatId: number, connectionId: string): Promise<voi
     callback_data: `cat:${category.id}`,
   }]);
   rows.push([homeRow()]);
-  await sendBusinessMessage(chatId, connectionId, "Pilih kategori produk:", { inline_keyboard: rows });
+  await sendTelegramMessage(chatId, connectionId, "Pilih kategori produk:", { inline_keyboard: rows });
 }
 
-async function showProducts(chatId: number, connectionId: string, categoryId: string): Promise<void> {
+async function showProducts(chatId: number, connectionId: string | undefined, categoryId: string): Promise<void> {
   const products = await listActiveProducts(categoryId);
   if (products.length === 0) {
-    await sendBusinessMessage(chatId, connectionId, "Belum ada produk aktif di kategori ini.", mainMenu());
+    await sendTelegramMessage(chatId, connectionId, "Belum ada produk aktif di kategori ini.", mainMenu());
     return;
   }
 
@@ -82,13 +82,13 @@ async function showProducts(chatId: number, connectionId: string, categoryId: st
     callback_data: `product:${product.id}`,
   }]);
   rows.push([homeRow()]);
-  await sendBusinessMessage(chatId, connectionId, "Pilih produk:", { inline_keyboard: rows });
+  await sendTelegramMessage(chatId, connectionId, "Pilih produk:", { inline_keyboard: rows });
 }
 
-async function showProduct(chatId: number, connectionId: string, productId: string): Promise<void> {
+async function showProduct(chatId: number, connectionId: string | undefined, productId: string): Promise<void> {
   const details = await getActiveProductDetails(productId);
   if (!details) {
-    await sendBusinessMessage(chatId, connectionId, "Produk ini sudah tidak tersedia.", mainMenu());
+    await sendTelegramMessage(chatId, connectionId, "Produk ini sudah tidak tersedia.", mainMenu());
     return;
   }
 
@@ -96,60 +96,64 @@ async function showProduct(chatId: number, connectionId: string, productId: stri
   const intro = description ? `\n\n${description.slice(0, 1200)}` : "";
   const availableVariants = details.variants.filter((variant) => variant.availableStock > 0);
   if (availableVariants.length === 0) {
-    await sendBusinessMessage(chatId, connectionId, `${details.product.name}${intro}\n\nStok saat ini kosong.`, mainMenu());
+    await sendTelegramMessage(chatId, connectionId, `${details.product.name}${intro}\n\nStok saat ini kosong.`, mainMenu());
     return;
   }
 
   const rows = availableVariants.map((variant) => [{
-    text: `${variant.name} — ${formatRupiah(variant.price)}`,
+    text: `${variant.name} â€” ${formatRupiah(variant.price)}`,
     callback_data: `variant:${variant.id}`,
   }]);
   rows.push([homeRow()]);
-  await sendBusinessMessage(chatId, connectionId, `${details.product.name}${intro}\n\nPilih paket:`, { inline_keyboard: rows });
+  await sendTelegramMessage(chatId, connectionId, `${details.product.name}${intro}\n\nPilih paket:`, { inline_keyboard: rows });
 }
 
-async function showVariant(chatId: number, connectionId: string, variantId: string): Promise<void> {
+async function showVariant(chatId: number, connectionId: string | undefined, variantId: string): Promise<void> {
   const variant = await getActiveVariant(variantId);
   if (!variant || variant.availableStock < 1) {
-    await sendBusinessMessage(chatId, connectionId, "Paket ini sedang tidak tersedia. Silakan pilih paket lain.", mainMenu());
+    await sendTelegramMessage(chatId, connectionId, "Paket ini sedang tidak tersedia. Silakan pilih paket lain.", mainMenu());
     return;
   }
 
-  await sendBusinessMessage(
+  await sendTelegramMessage(
     chatId,
     connectionId,
-    `${variant.productName}\nPaket: ${variant.name}\nHarga: ${formatRupiah(variant.price)}\nStok tersedia: ${variant.availableStock}\n\nLanjutkan untuk membuat pesanan?`,
-    { inline_keyboard: [[{ text: "Pesan dan Bayar QRIS", callback_data: `buy:${variant.id}` }], [homeRow()]] },
+    `${variant.productName}\nPaket: ${variant.name}\nHarga: ${formatRupiah(variant.price)}\nStok tersedia: ${variant.availableStock}${connectionId ? "\n\nLanjutkan untuk membuat pesanan?" : "\n\nMode uji katalog aktif. Pemesanan dibuka setelah chat akun toko terhubung melalui Business."}`,
+    { inline_keyboard: connectionId
+      ? [[{ text: "Pesan dan Bayar QRIS", callback_data: `buy:${variant.id}` }], [homeRow()]]
+      : [[homeRow()]] },
   );
 }
 
-async function showOrders(chatId: number, connectionId: string, customerId: string): Promise<void> {
+async function showOrders(chatId: number, connectionId: string | undefined, customerId: string): Promise<void> {
   const orders = await listCustomerOrders(customerId);
   if (orders.length === 0) {
-    await sendBusinessMessage(chatId, connectionId, "Anda belum memiliki pesanan.", mainMenu());
+    await sendTelegramMessage(chatId, connectionId, "Anda belum memiliki pesanan.", mainMenu());
     return;
   }
 
   const lines = orders.map((order) => {
     const date = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" })
       .format(new Date(order.created_at));
-    return `• ${order.order_number}\n  ${order.product_name_snapshot} — ${order.variant_name_snapshot}\n  ${formatRupiah(Number(order.total_amount))} · ${statusLabel(order.status)}\n  ${date}`;
+    return `â€¢ ${order.order_number}\n  ${order.product_name_snapshot} â€” ${order.variant_name_snapshot}\n  ${formatRupiah(Number(order.total_amount))} Â· ${statusLabel(order.status)}\n  ${date}`;
   });
-  await sendBusinessMessage(chatId, connectionId, `Pesanan terbaru Anda:\n\n${lines.join("\n\n")}`, mainMenu());
+  await sendTelegramMessage(chatId, connectionId, `Pesanan terbaru Anda:\n\n${lines.join("\n\n")}`, mainMenu());
 }
 
-async function showPaymentGuide(chatId: number, connectionId: string): Promise<void> {
-  await sendBusinessMessage(
+async function showPaymentGuide(chatId: number, connectionId: string | undefined): Promise<void> {
+  await sendTelegramMessage(
     chatId,
     connectionId,
-    "Cara pembayaran:\n1. Pilih produk dan paket.\n2. Tekan Pesan dan Bayar QRIS.\n3. Scan QRIS yang dikirim dan bayar sesuai nominal.\n4. Produk dikirim otomatis setelah Midtrans mengonfirmasi pembayaran.\n\nBatas waktu pembayaran tercantum pada pesan QRIS. Screenshot pembayaran tidak digunakan sebagai verifikasi.",
+    connectionId
+      ? "Cara pembayaran:\n1. Pilih produk dan paket.\n2. Tekan Pesan dan Bayar QRIS.\n3. Scan QRIS yang dikirim dan bayar sesuai nominal.\n4. Produk dikirim otomatis setelah Midtrans mengonfirmasi pembayaran.\n\nBatas waktu pembayaran tercantum pada pesan QRIS. Screenshot pembayaran tidak digunakan sebagai verifikasi."
+      : "Mode uji melalui chat bot hanya untuk mencoba balasan dan katalog. Checkout QRIS akan aktif setelah Telegram Business terhubung dan Midtrans dikonfigurasi.",
     mainMenu(),
   );
 }
 
-async function showAdmin(chatId: number, connectionId: string): Promise<void> {
+async function showAdmin(chatId: number, connectionId: string | undefined): Promise<void> {
   const contact = getAdminContactUrl();
-  await sendBusinessMessage(
+  await sendTelegramMessage(
     chatId,
     connectionId,
     contact ? "Silakan hubungi admin melalui tombol berikut." : "Admin dapat melanjutkan percakapan ini secara manual. Silakan tuliskan pertanyaan Anda di chat ini.",
@@ -166,7 +170,7 @@ async function buyVariant(
 ): Promise<void> {
   const variant = await getActiveVariant(variantId);
   if (!variant || variant.availableStock < 1) {
-    await sendBusinessMessage(chatId, connectionId, "Maaf, stok paket ini baru saja habis. Silakan pilih paket lain.", mainMenu());
+    await sendTelegramMessage(chatId, connectionId, "Maaf, stok paket ini baru saja habis. Silakan pilih paket lain.", mainMenu());
     return;
   }
 
@@ -178,20 +182,20 @@ async function buyVariant(
       businessConnectionId: connectionId,
       telegramUpdateId,
     });
-    const caption = `Pesanan ${result.order.order_number}\n${result.order.product_name_snapshot} — ${result.order.variant_name_snapshot}\nNominal: ${formatRupiah(Number(result.order.total_amount))}\nBatas pembayaran: ${result.expiryMinutes} menit.\n\nScan QRIS ini untuk membayar. Produk dikirim setelah pembayaran tervalidasi.`;
+    const caption = `Pesanan ${result.order.order_number}\n${result.order.product_name_snapshot} â€” ${result.order.variant_name_snapshot}\nNominal: ${formatRupiah(Number(result.order.total_amount))}\nBatas pembayaran: ${result.expiryMinutes} menit.\n\nScan QRIS ini untuk membayar. Produk dikirim setelah pembayaran tervalidasi.`;
 
     try {
-      await sendBusinessPhoto(chatId, connectionId, result.qrImage, caption);
+      await sendTelegramPhoto(chatId, connectionId, result.qrImage, caption);
     } catch {
-      await sendBusinessMessage(chatId, connectionId, `${caption}\n\nQR tidak dapat ditampilkan di chat ini. Silakan hubungi admin agar pembayaran dapat dibantu.`, adminKeyboard() ?? mainMenu());
+      await sendTelegramMessage(chatId, connectionId, `${caption}\n\nQR tidak dapat ditampilkan di chat ini. Silakan hubungi admin agar pembayaran dapat dibantu.`, adminKeyboard() ?? mainMenu());
     }
   } catch (error) {
     if (error instanceof OrderUnavailableError) {
-      await sendBusinessMessage(chatId, connectionId, "Pesanan ini sudah tidak dapat dibuat. Silakan lihat Pesanan Saya atau hubungi admin.", mainMenu());
+      await sendTelegramMessage(chatId, connectionId, "Pesanan ini sudah tidak dapat dibuat. Silakan lihat Pesanan Saya atau hubungi admin.", mainMenu());
       return;
     }
     if (error instanceof QrisCreationError) {
-      await sendBusinessMessage(chatId, connectionId, "QRIS belum dapat dibuat. Pesanan tidak dilanjutkan ke pembayaran. Silakan coba lagi atau hubungi admin.", adminKeyboard() ?? mainMenu());
+      await sendTelegramMessage(chatId, connectionId, "QRIS belum dapat dibuat. Pesanan tidak dilanjutkan ke pembayaran. Silakan coba lagi atau hubungi admin.", adminKeyboard() ?? mainMenu());
       return;
     }
     throw error;
@@ -202,7 +206,7 @@ async function handleCallback(callback: TelegramCallbackQuery, telegramUpdateId:
   await answerCallbackQuery(callback.id).catch(() => undefined);
   const message = callback.message;
   const connectionId = message?.business_connection_id;
-  if (!message || !connectionId || message.chat.type !== "private") return;
+  if (!message || message.chat.type !== "private") return;
 
   const customerId = await upsertCustomer(callback.from, message.chat.id);
   const [action, value] = (callback.data ?? "").split(":", 2);
@@ -224,16 +228,22 @@ async function handleCallback(callback: TelegramCallbackQuery, telegramUpdateId:
   if (action === "cat") return showProducts(message.chat.id, connectionId, value);
   if (action === "product") return showProduct(message.chat.id, connectionId, value);
   if (action === "variant") return showVariant(message.chat.id, connectionId, value);
-  if (action === "buy") return buyVariant(message.chat.id, connectionId, customerId, value, telegramUpdateId);
+  if (action === "buy") {
+    if (!connectionId) {
+      await sendTelegramMessage(message.chat.id, undefined, "Pemesanan QRIS tersedia melalui chat akun toko setelah bot terhubung ke Telegram Business.", mainMenu());
+      return;
+    }
+    return buyVariant(message.chat.id, connectionId, customerId, value, telegramUpdateId);
+  }
   await sendMenu(message.chat.id, connectionId);
 }
 
-async function handleBusinessMessage(message: TelegramMessage): Promise<void> {
+async function handleCustomerMessage(message: TelegramMessage): Promise<void> {
   const connectionId = message.business_connection_id;
   const user = message.from;
-  if (!connectionId || !user || user.is_bot || message.chat.type !== "private") return;
+  if (!user || user.is_bot || message.chat.type !== "private") return;
 
-  await ensureMessageConnection(connectionId);
+  if (connectionId) await ensureMessageConnection(connectionId);
   const customerId = await upsertCustomer(user, message.chat.id);
   const text = (message.text ?? "").trim().toLowerCase();
 
@@ -270,6 +280,10 @@ export async function processTelegramUpdate(update: TelegramUpdate): Promise<voi
     return;
   }
   if (update.business_message) {
-    await handleBusinessMessage(update.business_message);
+    await handleCustomerMessage(update.business_message);
+    return;
+  }
+  if (update.message) {
+    await handleCustomerMessage(update.message);
   }
 }

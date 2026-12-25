@@ -25,29 +25,29 @@ async function callTelegram<T>(method: string, payload: Record<string, unknown>)
   return body.result;
 }
 
-export async function sendBusinessMessage(
+export async function sendTelegramMessage(
   chatId: number,
-  businessConnectionId: string,
+  businessConnectionId: string | undefined,
   text: string,
   replyMarkup?: InlineKeyboardMarkup,
 ): Promise<TelegramMessage> {
   return callTelegram<TelegramMessage>("sendMessage", {
     chat_id: chatId,
-    business_connection_id: businessConnectionId,
+    ...(businessConnectionId ? { business_connection_id: businessConnectionId } : {}),
     text,
     ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
   });
 }
 
-export async function sendBusinessPhoto(
+export async function sendTelegramPhoto(
   chatId: number,
-  businessConnectionId: string,
+  businessConnectionId: string | undefined,
   image: Uint8Array,
   caption: string,
 ): Promise<TelegramMessage> {
   const form = new FormData();
   form.set("chat_id", String(chatId));
-  form.set("business_connection_id", businessConnectionId);
+  if (businessConnectionId) form.set("business_connection_id", businessConnectionId);
   form.set("caption", caption);
   const copy = new Uint8Array(image.byteLength);
   copy.set(image);

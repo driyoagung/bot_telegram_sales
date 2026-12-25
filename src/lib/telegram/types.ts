@@ -38,6 +38,7 @@ export interface TelegramUpdate {
   update_id: number;
   business_connection?: TelegramBusinessConnection;
   business_message?: TelegramMessage;
+  message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
 }
 

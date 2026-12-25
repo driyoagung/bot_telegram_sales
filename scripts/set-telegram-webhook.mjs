@@ -18,7 +18,7 @@ if (!baseUrl || !token || !secret) {
     body: JSON.stringify({
       url: `${baseUrl.replace(/\/$/, "")}/api/telegram/webhook`,
       secret_token: secret,
-      allowed_updates: ["business_connection", "business_message", "callback_query"],
+      allowed_updates: ["message", "business_connection", "business_message", "callback_query"],
     }),
   });
   const result = await response.json().catch(() => null);
