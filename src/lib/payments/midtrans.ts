@@ -54,15 +54,18 @@ function parseIdrAmount(value: string): bigint | undefined {
 
 export async function downloadQrisImage(qrImageUrl: string): Promise<Buffer> {
   const serverKey = requiredEnv("MIDTRANS_SERVER_KEY");
-  const baseUrl = new URL(midtransBaseUrl());
   let imageUrl: URL;
   try {
     imageUrl = new URL(qrImageUrl);
   } catch {
     throw new Error("Midtrans returned an invalid QR code URL");
   }
-  if (imageUrl.protocol !== "https:" || imageUrl.origin !== baseUrl.origin) {
-    throw new Error("Midtrans returned an invalid QR code host");
+  const allowedQrOrigins = new Set([
+    "https://api.midtrans.com",
+    "https://api.sandbox.midtrans.com",
+  ]);
+  if (!allowedQrOrigins.has(imageUrl.origin)) {
+    throw new Error("Midtrans returned an unsupported QR code host");
   }
 
   const authorization = Buffer.from(`${serverKey}:`, "utf8").toString("base64");
